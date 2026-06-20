@@ -1,7 +1,12 @@
 (function () {
   var BIRTHDAY_MONTH_INDEX = 7; // August. JavaScript months start at 0.
   var BIRTHDAY_DAY = 9;
-  var previewEnabled = new URLSearchParams(window.location.search).get("preview") === "1";
+  // Secret password to unlock the surprise before August 9.
+  var SECRET_PASSWORD = "AnanthaVayuSatyaAnnuHemanth";
+  var UNLOCK_STORAGE_KEY = "vayuu-surprise-unlocked";
+  var urlParams = new URLSearchParams(window.location.search);
+  var previewEnabled = urlParams.get("preview") === "1";
+  var keyParam = urlParams.get("key");
   var surpriseOpened = false;
   var candlesBlown = false;
   var revealObserver = null;
@@ -19,15 +24,15 @@
     cakeCeremony: document.getElementById("cake-ceremony"),
     cakeCandles: document.getElementById("cake-candles"),
     blowButton: document.getElementById("blow-candles"),
-    cakeHint: document.getElementById("cake-hint")
+    cakeHint: document.getElementById("cake-hint"),
+    secretForm: document.getElementById("secret-form"),
+    secretPassword: document.getElementById("secret-password"),
+    secretError: document.getElementById("secret-error"),
+    secretUnlock: document.getElementById("secret-unlock")
   };
 
   function pad(value) {
     return String(value).padStart(2, "0");
-  }
-
-  function isBirthday(date) {
-    return date.getMonth() === BIRTHDAY_MONTH_INDEX && date.getDate() === BIRTHDAY_DAY;
   }
 
   function getNextBirthday(now) {
@@ -236,6 +241,87 @@
     }, 400);
   }
 
+  function isUnlockedByPassword() {
+    try {
+      return window.sessionStorage.getItem(UNLOCK_STORAGE_KEY) === "1";
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function rememberPasswordUnlock() {
+    try {
+      window.sessionStorage.setItem(UNLOCK_STORAGE_KEY, "1");
+    } catch (error) {
+      // Ignore storage errors and still open the surprise.
+    }
+  }
+
+  function hasValidKeyParam() {
+    return keyParam === SECRET_PASSWORD;
+  }
+
+  function isBirthdayWindow(now) {
+    var birthdayStart = new Date(now.getFullYear(), BIRTHDAY_MONTH_INDEX, BIRTHDAY_DAY, 0, 0, 0);
+    var birthdayEnd = new Date(now.getFullYear(), BIRTHDAY_MONTH_INDEX, BIRTHDAY_DAY + 1, 0, 0, 0);
+    return now >= birthdayStart && now < birthdayEnd;
+  }
+
+  function canOpenSurprise(now) {
+    return (
+      previewEnabled ||
+      isBirthdayWindow(now) ||
+      isUnlockedByPassword() ||
+      hasValidKeyParam()
+    );
+  }
+
+  function showSecretError(message) {
+    if (!elements.secretError) {
+      return;
+    }
+
+    elements.secretError.textContent = message;
+    elements.secretError.hidden = false;
+
+    if (elements.secretUnlock) {
+      elements.secretUnlock.classList.add("is-shaking");
+      window.setTimeout(function () {
+        elements.secretUnlock.classList.remove("is-shaking");
+      }, 520);
+    }
+  }
+
+  function hideSecretError() {
+    if (elements.secretError) {
+      elements.secretError.hidden = true;
+    }
+  }
+
+  function tryPasswordUnlock(rawPassword) {
+    var password = String(rawPassword || "").trim();
+
+    if (!password) {
+      showSecretError("Please enter the secret key.");
+      return false;
+    }
+
+    if (password !== SECRET_PASSWORD) {
+      showSecretError("Not quite right. Try again, my love.");
+      return false;
+    }
+
+    hideSecretError();
+    rememberPasswordUnlock();
+    showSurprise();
+    return true;
+  }
+
+  function handleSecretSubmit(event) {
+    event.preventDefault();
+    tryPasswordUnlock(elements.secretPassword ? elements.secretPassword.value : "");
+  }
+
   function showSurprise() {
     if (surpriseOpened) {
       return;
@@ -256,13 +342,22 @@
   function updateCountdown() {
     var now = new Date();
 
-    if (previewEnabled || isBirthday(now)) {
+    if (canOpenSurprise(now)) {
+      if (hasValidKeyParam()) {
+        rememberPasswordUnlock();
+      }
       showSurprise();
       return;
     }
 
     var distance = getNextBirthday(now).getTime() - now.getTime();
     var totalSeconds = Math.max(0, Math.floor(distance / 1000));
+
+    if (totalSeconds <= 0 && isBirthdayWindow(now)) {
+      showSurprise();
+      return;
+    }
+
     var days = Math.floor(totalSeconds / 86400);
     var hours = Math.floor((totalSeconds % 86400) / 3600);
     var minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -273,6 +368,10 @@
 
   if (elements.blowButton) {
     elements.blowButton.addEventListener("click", blowOutCandles);
+  }
+
+  if (elements.secretForm) {
+    elements.secretForm.addEventListener("submit", handleSecretSubmit);
   }
 
   updateCountdown();

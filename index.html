@@ -97,6 +97,26 @@
             Come back on August 9 to read my love letter — and to count
             down the hours until we finally meet.
           </p>
+
+          <div class="secret-unlock" id="secret-unlock">
+            <p class="secret-unlock-label">Have the secret key?</p>
+            <form class="secret-form" id="secret-form" autocomplete="off">
+              <label class="sr-only" for="secret-password">Secret password</label>
+              <input
+                class="secret-input"
+                id="secret-password"
+                type="password"
+                name="password"
+                placeholder="Enter the secret key"
+                maxlength="64"
+                required
+              >
+              <button class="secret-btn" type="submit">Unlock surprise</button>
+            </form>
+            <p class="secret-error" id="secret-error" hidden>
+              Not quite right. Try again, my love.
+            </p>
+          </div>
         </section>
 
         <section class="surprise" id="surprise" hidden>
